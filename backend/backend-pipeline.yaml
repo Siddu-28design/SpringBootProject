@@ -11,12 +11,10 @@ variables:
   SONAR_PROJECT_VERSION: '1.0'
   SONAR_SERVICE_CONNECTION: 'yamunaSonar'        # SonarQube service connection name in DevOps
   SONAR_HOST_URL: 'http://4.213.160.146:9000/'   # ✅ Your SonarQube URL
-  SONAR_TOKEN: '$(SONAR_TOKEN)'                  # ✅ Secret variable in pipeline
 
   # ---------- Azure + Docker Configuration ----------
   ACR_SERVICE_CONNECTION: 'yamunaACR'            # ✅ Service connection to ACR
   IMAGE_NAME: 'backend-app'
-
   BUILD_ARTIFACT_NAME: 'drop'
   AZURE_SERVICE_CONNECTION: 'yamunaARM'
   STORAGE_ACCOUNT_NAME: 'yamuna88351'
@@ -48,7 +46,7 @@ stages:
         cliProjectVersion: '$(SONAR_PROJECT_VERSION)'
         extraProperties: |
           sonar.host.url=$(SONAR_HOST_URL)
-          sonar.login=$(SONAR_TOKEN)
+          sonar.login=$(SONAR_TOKEN)   # secret variable in pipeline UI
 
     - task: Maven@4
       displayName: 'Build and Analyze with SonarQube'
@@ -98,7 +96,7 @@ stages:
         ArtifactName: '$(BUILD_ARTIFACT_NAME)'
         publishLocation: 'Container'
 
-    # ✅ Upload artifact to Azure Blob
+    # ✅ Upload artifact to Azure Blob (with container creation + proper login)
     - task: AzureCLI@2
       displayName: "Upload Artifact to Azure Blob Storage"
       inputs:
@@ -106,12 +104,19 @@ stages:
         scriptType: 'bash'
         scriptLocation: 'inlineScript'
         inlineScript: |
+          echo "Ensuring container exists..."
+          az storage container create \
+            --name $(CONTAINER_NAME) \
+            --account-name $(STORAGE_ACCOUNT_NAME) \
+            --auth-mode login
+
           echo "Uploading backend build artifact to Azure Blob..."
           az storage blob upload-batch \
             --account-name $(STORAGE_ACCOUNT_NAME) \
             --destination $(CONTAINER_NAME) \
             --source "$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)" \
-            --overwrite
+            --overwrite \
+            --auth-mode login
 
 # -------------------------------------------------------
 # Stage 3: Docker Build & Push
