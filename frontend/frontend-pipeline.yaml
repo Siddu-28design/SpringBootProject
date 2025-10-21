@@ -201,5 +201,4 @@ stages:
         Dockerfile: 'frontend/Dockerfile'
         buildContext: 'frontend'
         tags: |
-          latest
           $(Build.BuildId)
