@@ -6,8 +6,8 @@ pool:
 
 variables:
   # ---------- SonarQube Configuration ----------
-  SONAR_PROJECT_KEY: 'backend-sonar-key'
-  SONAR_PROJECT_NAME: 'backend-springboot'
+  SONAR_PROJECT_KEY: 'frontend-sonar-key'
+  SONAR_PROJECT_NAME: 'frontend-springboot'
   SONAR_PROJECT_VERSION: '1.0'
   SONAR_SERVICE_CONNECTION: 'yamunaSonar'
   SONAR_HOST_URL: 'http://4.213.160.146:9000/'
@@ -17,21 +17,21 @@ variables:
 
   # ---------- Azure + Docker Configuration ----------
   ACR_SERVICE_CONNECTION: 'yamunaACR'
-  IMAGE_NAME: 'backend-app'
+  IMAGE_NAME: 'frontend-app'
   BUILD_ARTIFACT_NAME: 'drop'
   AZURE_SERVICE_CONNECTION: 'yamunaARM'
   STORAGE_ACCOUNT_NAME: 'yamuna88351'
-  CONTAINER_NAME: 'backend-artifact'
+  CONTAINER_NAME: 'frontend-artifact'
 
 stages:
 # -------------------------------------------------------
-# Stage 1: SonarQube Code Analysis (Backend)
+# Stage 1: SonarQube Code Analysis (frontend)
 # -------------------------------------------------------
 - stage: SonarQubeAnalysis
-  displayName: "SonarQube Code Analysis (Backend)"
+  displayName: "SonarQube Code Analysis (Frontend)"
   jobs:
   - job: SonarQube
-    displayName: "Run SonarQube Analysis for Backend"
+    displayName: "Run SonarQube Analysis for Frontend"
     pool:
       name: 'Newpool'
     steps:
@@ -69,7 +69,7 @@ stages:
     - task: Maven@4
       displayName: 'Build and Analyze with SonarQube'
       inputs:
-        mavenPomFile: 'backend/pom.xml'
+        mavenPomFile: 'frontend/pom.xml'
         goals: 'clean verify sonar:sonar'
         publishJUnitResults: true
 
@@ -82,7 +82,7 @@ stages:
 # Stage 2: Build & Upload Artifact
 # -------------------------------------------------------
 - stage: BuildAndUpload
-  displayName: "Build and Upload Backend Artifact"
+  displayName: "Build and Upload Frontend Artifact"
   dependsOn: SonarQubeAnalysis
   jobs:
   - job: Build
@@ -106,15 +106,15 @@ stages:
       displayName: "Set JAVA_HOME"
 
     - task: Maven@4
-      displayName: "Build Backend JAR"
+      displayName: "Build Frontend JAR"
       inputs:
-        mavenPomFile: 'backend/pom.xml'
+        mavenPomFile: 'frontend/pom.xml'
         goals: 'clean package -DskipTests=true'
 
     - task: CopyFiles@2
       displayName: "Copy JAR to Artifact Staging"
       inputs:
-        SourceFolder: 'backend/target'
+        SourceFolder: 'frontend/target'
         Contents: '*.jar'
         TargetFolder: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
 
@@ -132,7 +132,7 @@ stages:
         scriptType: 'bash'
         scriptLocation: 'inlineScript'
         inlineScript: |
-          echo "Uploading backend build artifact to Azure Blob..."
+          echo "Uploading frontend build artifact to Azure Blob..."
           az storage blob upload-batch \
             --account-name $(STORAGE_ACCOUNT_NAME) \
             --destination $(CONTAINER_NAME) \
@@ -143,7 +143,7 @@ stages:
 # Stage 3: Docker Build & Push
 # -------------------------------------------------------
 - stage: DockerBuildPush
-  displayName: "Build and Push Docker Image (Backend)"
+  displayName: "Build and Push Docker Image (Frontend)"
   dependsOn: BuildAndUpload
   jobs:
   - job: Docker
@@ -167,9 +167,9 @@ stages:
       displayName: "Set JAVA_HOME"
 
     - task: Maven@4
-      displayName: "Rebuild Backend JAR (if not exists)"
+      displayName: "Rebuild Frontend JAR (if not exists)"
       inputs:
-        mavenPomFile: 'backend/pom.xml'
+        mavenPomFile: 'frontend/pom.xml'
         goals: 'clean package -DskipTests=true'
 
     - task: Docker@2
@@ -178,8 +178,8 @@ stages:
         containerRegistry: '$(ACR_SERVICE_CONNECTION)'
         repository: '$(IMAGE_NAME)'
         command: 'buildAndPush'
-        Dockerfile: 'backend/Dockerfile'
-        buildContext: 'backend'
+        Dockerfile: 'frontend/Dockerfile'
+        buildContext: 'frontend'
         tags: |
           latest
           $(Build.BuildId)
