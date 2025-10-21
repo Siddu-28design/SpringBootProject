@@ -12,8 +12,7 @@ variables:
   SONAR_SERVICE_CONNECTION: 'yamunaSonar'
   SONAR_HOST_URL: 'http://4.213.160.146:9000/'
 
-  # ⚠️ NOTE: DO NOT DEFINE SONAR_TOKEN HERE
-  # Add SONAR_TOKEN as a secret variable in Azure DevOps → Library → Variables
+  # ⚠️ NOTE: SONAR_TOKEN must be stored as a secret variable in Azure DevOps Library
 
   # ---------- Azure + Docker Configuration ----------
   ACR_SERVICE_CONNECTION: 'yamunaACR'
@@ -25,7 +24,7 @@ variables:
 
 stages:
 # -------------------------------------------------------
-# Stage 1: SonarQube Code Analysis (frontend)
+# Stage 1: SonarQube Code Analysis (Frontend)
 # -------------------------------------------------------
 - stage: SonarQubeAnalysis
   displayName: "SonarQube Code Analysis (Frontend)"
@@ -37,7 +36,7 @@ stages:
     steps:
     - checkout: self
 
-    # ✅ Install Java 17 on the agent
+    # ✅ Install Java 17
     - task: JavaToolInstaller@0
       displayName: "Install Java 17"
       inputs:
@@ -45,7 +44,7 @@ stages:
         jdkArchitectureOption: 'x64'
         jdkSourceOption: 'PreInstalled'
 
-    # ✅ Set JAVA_HOME for all subsequent steps
+    # ✅ Set JAVA_HOME
     - script: |
         echo "Setting JAVA_HOME for Maven"
         export JAVA_HOME=$(readlink -f /usr/bin/java | sed "s:/bin/java::")
@@ -53,6 +52,7 @@ stages:
         echo "##vso[task.setvariable variable=JAVA_HOME]$JAVA_HOME"
       displayName: "Set JAVA_HOME"
 
+    # ✅ SonarQube Prepare
     - task: SonarQubePrepare@5
       displayName: "Prepare SonarQube Analysis"
       inputs:
@@ -66,6 +66,7 @@ stages:
           sonar.host.url=$(SONAR_HOST_URL)
           sonar.login=$(SONAR_TOKEN)
 
+    # ✅ Build + Analyze
     - task: Maven@4
       displayName: 'Build and Analyze with SonarQube'
       inputs:
@@ -73,6 +74,7 @@ stages:
         goals: 'clean verify sonar:sonar'
         publishJUnitResults: true
 
+    # ✅ Publish SonarQube Results
     - task: SonarQubePublish@5
       displayName: "Publish SonarQube Results"
       inputs:
@@ -91,6 +93,7 @@ stages:
     steps:
     - checkout: self
 
+    # ✅ Install Java 17
     - task: JavaToolInstaller@0
       displayName: "Install Java 17"
       inputs:
@@ -98,6 +101,7 @@ stages:
         jdkArchitectureOption: 'x64'
         jdkSourceOption: 'PreInstalled'
 
+    # ✅ Set JAVA_HOME
     - script: |
         echo "Setting JAVA_HOME for Maven"
         export JAVA_HOME=$(readlink -f /usr/bin/java | sed "s:/bin/java::")
@@ -105,12 +109,14 @@ stages:
         echo "##vso[task.setvariable variable=JAVA_HOME]$JAVA_HOME"
       displayName: "Set JAVA_HOME"
 
+    # ✅ Build frontend JAR
     - task: Maven@4
       displayName: "Build Frontend JAR"
       inputs:
         mavenPomFile: 'frontend/pom.xml'
         goals: 'clean package -DskipTests=true'
 
+    # ✅ Copy JAR to Artifact folder
     - task: CopyFiles@2
       displayName: "Copy JAR to Artifact Staging"
       inputs:
@@ -118,6 +124,7 @@ stages:
         Contents: '*.jar'
         TargetFolder: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
 
+    # ✅ Publish Build Artifact
     - task: PublishBuildArtifacts@1
       displayName: "Publish Build Artifact"
       inputs:
@@ -125,6 +132,7 @@ stages:
         ArtifactName: '$(BUILD_ARTIFACT_NAME)'
         publishLocation: 'Container'
 
+    # ✅ Upload Artifact to Azure Blob
     - task: AzureCLI@2
       displayName: "Upload Artifact to Azure Blob Storage"
       inputs:
@@ -132,11 +140,19 @@ stages:
         scriptType: 'bash'
         scriptLocation: 'inlineScript'
         inlineScript: |
-          echo "Uploading frontend build artifact to Azure Blob..."
+          echo "🔹 Creating container (if not exists)..."
+          az storage container create \
+            --account-name $(STORAGE_ACCOUNT_NAME) \
+            --name $(CONTAINER_NAME) \
+            --auth-mode login \
+            --public-access off
+
+          echo "🔹 Uploading frontend build artifact to Azure Blob..."
           az storage blob upload-batch \
             --account-name $(STORAGE_ACCOUNT_NAME) \
             --destination $(CONTAINER_NAME) \
             --source "$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)" \
+            --auth-mode login \
             --overwrite
 
 # -------------------------------------------------------
@@ -152,6 +168,7 @@ stages:
     steps:
     - checkout: self
 
+    # ✅ Install Java 17
     - task: JavaToolInstaller@0
       displayName: "Install Java 17"
       inputs:
@@ -159,6 +176,7 @@ stages:
         jdkArchitectureOption: 'x64'
         jdkSourceOption: 'PreInstalled'
 
+    # ✅ Set JAVA_HOME
     - script: |
         echo "Setting JAVA_HOME for Maven"
         export JAVA_HOME=$(readlink -f /usr/bin/java | sed "s:/bin/java::")
@@ -166,12 +184,14 @@ stages:
         echo "##vso[task.setvariable variable=JAVA_HOME]$JAVA_HOME"
       displayName: "Set JAVA_HOME"
 
+    # ✅ Rebuild frontend JAR (if needed)
     - task: Maven@4
       displayName: "Rebuild Frontend JAR (if not exists)"
       inputs:
         mavenPomFile: 'frontend/pom.xml'
         goals: 'clean package -DskipTests=true'
 
+    # ✅ Build & Push Docker image to ACR
     - task: Docker@2
       displayName: "Build and Push Docker Image to ACR"
       inputs:
