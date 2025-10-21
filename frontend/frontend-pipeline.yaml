@@ -11,7 +11,9 @@ variables:
   SONAR_PROJECT_VERSION: '1.0'
   SONAR_SERVICE_CONNECTION: 'yamunaSonar'
   SONAR_HOST_URL: 'http://4.213.160.146:9000/'
-  SONAR_TOKEN: '$(SONAR_TOKEN)'
+
+  # ⚠️ NOTE: DO NOT DEFINE SONAR_TOKEN HERE
+  # Add SONAR_TOKEN as a secret variable in Azure DevOps → Library → Variables
 
   # ---------- Azure + Docker Configuration ----------
   ACR_SERVICE_CONNECTION: 'yamunaACR'
@@ -40,8 +42,8 @@ stages:
       displayName: "Install Java 17"
       inputs:
         versionSpec: '17'
-        jdkArchitecture: 'x64'
-        jdkSourceOption: 'PreInstalled'  # Already installed in your VM
+        jdkArchitectureOption: 'x64'
+        jdkSourceOption: 'PreInstalled'
 
     # ✅ Set JAVA_HOME for all subsequent steps
     - script: |
@@ -93,7 +95,7 @@ stages:
       displayName: "Install Java 17"
       inputs:
         versionSpec: '17'
-        jdkArchitecture: 'x64'
+        jdkArchitectureOption: 'x64'
         jdkSourceOption: 'PreInstalled'
 
     - script: |
@@ -154,7 +156,7 @@ stages:
       displayName: "Install Java 17"
       inputs:
         versionSpec: '17'
-        jdkArchitecture: 'x64'
+        jdkArchitectureOption: 'x64'
         jdkSourceOption: 'PreInstalled'
 
     - script: |
