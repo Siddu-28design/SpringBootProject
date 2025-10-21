@@ -1,5 +1,5 @@
 trigger:
-- none  # Manual or controlled run
+- none  # manual trigger
 
 pool:
   name: 'Newpool'
@@ -9,14 +9,12 @@ variables:
   SONAR_PROJECT_KEY: 'backend-sonar-key'
   SONAR_PROJECT_NAME: 'backend-springboot'
   SONAR_PROJECT_VERSION: '1.0'
-  SONAR_SERVICE_CONNECTION: 'yamunaSonar'        # Your SonarQube service connection name in Azure DevOps
-  SONAR_HOST_URL: 'http://4.213.160.146:9000/'   # ✅ Self-hosted SonarQube URL
-  SONAR_TOKEN: '$(SONAR_TOKEN)'                  # ✅ Must be a secret variable in your pipeline
+  SONAR_SERVICE_CONNECTION: 'yamunaSonar'
+  SONAR_HOST_URL: 'http://4.213.160.146:9000/'
 
   # ---------- Azure + Docker Configuration ----------
-  ACR_SERVICE_CONNECTION: 'yamunaACR'            # ✅ Use ACR service connection name, not registry name
+  ACR_SERVICE_CONNECTION: 'yamunaACR'        # Name of your ACR service connection
   IMAGE_NAME: 'backend-app'
-
   BUILD_ARTIFACT_NAME: 'drop'
   AZURE_SERVICE_CONNECTION: 'yamunaARM'
   STORAGE_ACCOUNT_NAME: 'yamuna88351'
@@ -102,11 +100,19 @@ stages:
         scriptType: 'bash'
         scriptLocation: 'inlineScript'
         inlineScript: |
+          echo "Ensuring container $(CONTAINER_NAME) exists..."
+          az storage container create \
+            --name $(CONTAINER_NAME) \
+            --account-name $(STORAGE_ACCOUNT_NAME) \
+            --auth-mode login \
+            --public-access off || true
+
           echo "Uploading backend build artifact to Azure Blob..."
           az storage blob upload-batch \
             --account-name $(STORAGE_ACCOUNT_NAME) \
             --destination $(CONTAINER_NAME) \
             --source "$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)" \
+            --auth-mode login \
             --overwrite
 
 # -------------------------------------------------------
@@ -125,7 +131,7 @@ stages:
     - task: Docker@2
       displayName: "Build and Push Docker Image to ACR"
       inputs:
-        containerRegistry: '$(ACR_SERVICE_CONNECTION)'  # ✅ Service connection to ACR
+        containerRegistry: '$(ACR_SERVICE_CONNECTION)'
         repository: '$(IMAGE_NAME)'
         command: 'buildAndPush'
         Dockerfile: 'backend/Dockerfile'
