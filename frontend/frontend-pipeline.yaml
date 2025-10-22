@@ -109,6 +109,20 @@ stages:
         echo "##vso[task.setvariable variable=JAVA_HOME]$JAVA_HOME"
       displayName: "Set JAVA_HOME"
 
+    - script: |
+        echo "Starting frontend container..."
+        docker network inspect appnet >/dev/null 2>&1 || docker network create appnet
+
+        docker rm -f frontend || true
+        docker run -d \
+          --name frontend \
+          --network appnet \
+          -p 8085:8085 \
+          -e BACKEND_URL=http://backend:8086 \
+          yamunaacr.azurecr.io/frontend-app:$(Build.BuildId)
+      displayName: "Run Frontend Container"
+
+
     # ✅ Build frontend JAR
     - task: Maven@4
       displayName: "Build Frontend JAR"
