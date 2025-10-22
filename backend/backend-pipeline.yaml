@@ -95,7 +95,7 @@ stages:
 
     - script: |
         echo "✅ Running backend container for connectivity check"
-        docker run -d --rm --network $(DOCKER_NETWORK_NAME) --name backend-app -p 8080:8080 $(IMAGE_NAME):latest
+        docker run -d --rm --network $(DOCKER_NETWORK_NAME) --name backend-app -p 8086:8086 $(IMAGE_NAME):latest
         docker ps
       displayName: "Run Backend Container in Shared Network"
 
