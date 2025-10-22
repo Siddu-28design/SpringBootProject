@@ -18,11 +18,12 @@ variables:
   AZURE_SERVICE_CONNECTION: 'yamunaARM'
   STORAGE_ACCOUNT_NAME: 'yamuna88351'
   CONTAINER_NAME: 'frontend-artifact'
-  BACKEND_API_URL: 'http://backend-app:8080'   # ✅ Ensure frontend connects to backend container
+  BACKEND_API_URL: 'http://backend-app:8080'
+  DOCKER_NETWORK_NAME: 'app-network'
 
 stages:
 # -------------------------------------------------------
-# Stage 1: SonarQube Code Analysis (Frontend)
+# Stage 1: SonarQube Analysis
 # -------------------------------------------------------
 - stage: SonarQubeAnalysis
   displayName: "SonarQube Code Analysis (Frontend)"
@@ -59,10 +60,10 @@ stages:
         pollingTimeoutSec: '300'
 
 # -------------------------------------------------------
-# Stage 2: Build & Upload Artifact
+# Stage 2: Build, Test Connectivity, and Push
 # -------------------------------------------------------
-- stage: BuildAndUpload
-  displayName: "Build and Upload Frontend Artifact"
+- stage: BuildAndPush
+  displayName: "Build and Push Frontend Image"
   dependsOn: SonarQubeAnalysis
   jobs:
   - job: Build
@@ -77,59 +78,36 @@ stages:
         mavenPomFile: 'frontend/pom.xml'
         goals: 'clean package -DskipTests=true'
 
-    - task: CopyFiles@2
-      displayName: "Copy JAR to Artifact Staging"
-      inputs:
-        SourceFolder: 'frontend/target'
-        Contents: '*.jar'
-        TargetFolder: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
-
-    - task: PublishBuildArtifacts@1
-      displayName: "Publish Build Artifact"
-      inputs:
-        PathtoPublish: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
-        ArtifactName: '$(BUILD_ARTIFACT_NAME)'
-        publishLocation: 'Container'
-
-    - task: AzureCLI@2
-      displayName: "Upload Artifact to Azure Blob Storage"
-      inputs:
-        azureSubscription: '$(AZURE_SERVICE_CONNECTION)'
-        scriptType: 'bash'
-        scriptLocation: 'inlineScript'
-        inlineScript: |
-          az storage container create --account-name $(STORAGE_ACCOUNT_NAME) --name $(CONTAINER_NAME) --auth-mode login
-          az storage blob upload-batch --account-name $(STORAGE_ACCOUNT_NAME) --destination $(CONTAINER_NAME) --source "$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)" --overwrite --auth-mode login
-
-# -------------------------------------------------------
-# Stage 3: Docker Build & Push
-# -------------------------------------------------------
-- stage: DockerBuildPush
-  displayName: "Build and Push Docker Image (Frontend)"
-  dependsOn: BuildAndUpload
-  jobs:
-  - job: Docker
-    pool:
-      name: 'Newpool'
-    steps:
-    - checkout: self
-
-    - task: Maven@4
-      displayName: "Rebuild Frontend JAR (if not exists)"
-      inputs:
-        mavenPomFile: 'frontend/pom.xml'
-        goals: 'clean package -DskipTests=true'
+    - script: |
+        docker network create $(DOCKER_NETWORK_NAME) || true
+        echo "✅ Shared Docker network $(DOCKER_NETWORK_NAME) ready."
+      displayName: "Create Shared Docker Network"
 
     - task: Docker@2
-      displayName: "Build and Push Docker Image to ACR"
+      displayName: "Build Frontend Docker Image"
       inputs:
         containerRegistry: '$(ACR_SERVICE_CONNECTION)'
         repository: '$(IMAGE_NAME)'
-        command: 'buildAndPush'
+        command: 'build'
         Dockerfile: 'frontend/Dockerfile'
         buildContext: 'frontend'
         tags: |
           latest
-          $(Build.BuildId)
         arguments: |
           --build-arg BACKEND_API_URL=$(BACKEND_API_URL)
+
+    - script: |
+        echo "✅ Running Frontend container in same network"
+        docker run -d --rm --network $(DOCKER_NETWORK_NAME) --name frontend-app -p 3000:3000 $(IMAGE_NAME):latest
+        docker ps
+      displayName: "Run Frontend Container in Shared Network"
+
+    - task: Docker@2
+      displayName: "Push Frontend Image to ACR"
+      inputs:
+        containerRegistry: '$(ACR_SERVICE_CONNECTION)'
+        repository: '$(IMAGE_NAME)'
+        command: 'push'
+        tags: |
+          latest
+          $(Build.BuildId)
