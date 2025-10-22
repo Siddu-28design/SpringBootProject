@@ -18,11 +18,10 @@ variables:
   AZURE_SERVICE_CONNECTION: 'yamunaARM'
   STORAGE_ACCOUNT_NAME: 'yamuna88351'
   CONTAINER_NAME: 'backend-artifact'
-  DOCKER_NETWORK_NAME: 'app-network'
 
 stages:
 # -------------------------------------------------------
-# Stage 1: SonarQube Analysis
+# Stage 1: SonarQube Code Analysis (Backend)
 # -------------------------------------------------------
 - stage: SonarQubeAnalysis
   displayName: "SonarQube Code Analysis (Backend)"
@@ -59,10 +58,10 @@ stages:
         pollingTimeoutSec: '300'
 
 # -------------------------------------------------------
-# Stage 2: Build, Upload Artifact & Test Container
+# Stage 2: Build & Upload Artifact
 # -------------------------------------------------------
-- stage: BuildAndPush
-  displayName: "Build and Push Backend Image"
+- stage: BuildAndUpload
+  displayName: "Build and Upload Backend Artifact"
   dependsOn: SonarQubeAnalysis
   jobs:
   - job: Build
@@ -77,34 +76,60 @@ stages:
         mavenPomFile: 'backend/pom.xml'
         goals: 'clean package -DskipTests=true'
 
-    - script: |
-        docker network create $(DOCKER_NETWORK_NAME) || true
-        echo "✅ Docker network $(DOCKER_NETWORK_NAME) ready."
-      displayName: "Create Shared Docker Network"
+    - task: CopyFiles@2
+      displayName: "Copy JAR to Artifact Staging"
+      inputs:
+        SourceFolder: 'backend/target'
+        Contents: '*.jar'
+        TargetFolder: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
+
+    - task: PublishBuildArtifacts@1
+      displayName: "Publish Build Artifact"
+      inputs:
+        PathtoPublish: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
+        ArtifactName: '$(BUILD_ARTIFACT_NAME)'
+        publishLocation: 'Container'
+
+    - task: AzureCLI@2
+      displayName: "Upload Artifact to Azure Blob Storage"
+      inputs:
+        azureSubscription: '$(AZURE_SERVICE_CONNECTION)'
+        scriptType: 'bash'
+        scriptLocation: 'inlineScript'
+        inlineScript: |
+          az storage container create --name $(CONTAINER_NAME) --account-name $(STORAGE_ACCOUNT_NAME) --auth-mode login
+          az storage blob upload-batch --account-name $(STORAGE_ACCOUNT_NAME) --destination $(CONTAINANER_NAME) --source "$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)" --overwrite --auth-mode login
+
+# -------------------------------------------------------
+# Stage 3: Docker Build & Push
+# -------------------------------------------------------
+- stage: DockerBuildPush
+  displayName: "Build and Push Docker Image (Backend)"
+  dependsOn: BuildAndUpload
+  jobs:
+  - job: Docker
+    pool:
+      name: 'Newpool'
+    steps:
+    - checkout: self
+
+    # This task rebuilds the JAR. A more efficient approach would be to
+    # download the artifact from the 'BuildAndUpload' stage.
+    # However, this syntax is still valid.
+    - task: Maven@4
+      displayName: "Rebuild Backend JAR (if not exists)"
+      inputs:
+        mavenPomFile: 'backend/pom.xml'
+        goals: 'clean package -DskipTests=true'
 
     - task: Docker@2
-      displayName: "Build Backend Docker Image"
+      displayName: "Build and Push Docker Image to ACR"
       inputs:
         containerRegistry: '$(ACR_SERVICE_CONNECTION)'
         repository: '$(IMAGE_NAME)'
-        command: 'build'
+        command: 'buildAndPush'
         Dockerfile: 'backend/Dockerfile'
         buildContext: 'backend'
-        tags: |
-          latest
-
-    - script: |
-        echo "✅ Running backend container for connectivity check"
-        docker run -d --rm --network $(DOCKER_NETWORK_NAME) --name backend-app -p 8080:8080 $(IMAGE_NAME):latest
-        docker ps
-      displayName: "Run Backend Container in Shared Network"
-
-    - task: Docker@2
-      displayName: "Push Backend Image to ACR"
-      inputs:
-        containerRegistry: '$(ACR_SERVICE_CONNECTION)'
-        repository: '$(IMAGE_NAME)'
-        command: 'push'
         tags: |
           latest
           $(Build.BuildId)
