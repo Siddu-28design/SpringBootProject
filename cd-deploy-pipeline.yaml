@@ -13,7 +13,7 @@ variables:
   BACKEND_MANIFEST: 'manifests/deployment-backend.yaml'
   FRONTEND_MANIFEST: 'manifests/deployment-frontend.yaml'
   INGRESS_MANIFEST: 'manifests/ingress.yaml'
-  NAMESPACE: 'default'
+  NAMESPACE: 'SpringBoot'
 
 steps:
 # -----------------------------
