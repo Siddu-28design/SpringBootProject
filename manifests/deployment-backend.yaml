@@ -15,22 +15,19 @@ spec:
         app: backend
     spec:
       containers:
-        - name: backend-container
+        - name: backend
           image: yamunaacr.azurecr.io/backend-app:latest
           ports:
             - containerPort: 8086
-          env:
-            - name: SPRING_PROFILES_ACTIVE
-              value: "prod"
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: backend-service
 spec:
-  type: ClusterIP
   selector:
     app: backend
   ports:
     - port: 8086
       targetPort: 8086
+  type: ClusterIP
