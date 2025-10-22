@@ -1,0 +1,59 @@
+trigger:
+- none  # manual trigger
+
+pool:
+  name: 'Newpool'
+  demands:
+    - agent.name -equals vmagent
+
+variables:
+  ACR_NAME: 'yamunaACR'
+  ACR_LOGIN_SERVER: 'yamunaacr.azurecr.io'
+  AKS_RESOURCE_GROUP: 'rg-aks-demo'
+  AKS_CLUSTER_NAME: 'yamunaaks-aks'
+  AZURE_SERVICE_CONNECTION: 'yamunaARM'
+  NAMESPACE: 'springboot-app'
+
+stages:
+# -------------------------------------------------------
+# Stage 1: Deploy to AKS
+# -------------------------------------------------------
+- stage: DeployToAKS
+  displayName: "Deploy SpringBoot App to AKS"
+  jobs:
+  - job: Deploy
+    pool:
+      name: 'Newpool'
+    steps:
+    - checkout: self
+
+    - task: AzureCLI@2
+      displayName: "Connect to AKS and Deploy Application"
+      inputs:
+        azureSubscription: '$(AZURE_SERVICE_CONNECTION)'
+        scriptType: bash
+        scriptLocation: inlineScript
+        inlineScript: |
+          echo "Connecting to AKS..."
+          az aks get-credentials --resource-group $(AKS_RESOURCE_GROUP) --name $(AKS_CLUSTER_NAME) --overwrite-existing
+          
+          echo "Setting up namespace if not exists..."
+          kubectl create namespace $(NAMESPACE) --dry-run=client -o yaml | kubectl apply -f -
+
+          echo "Creating secret for ACR..."
+          kubectl create secret docker-registry acr-auth \
+            --docker-server=$(ACR_LOGIN_SERVER) \
+            --docker-username=$(ACR_NAME) \
+            --docker-password=$(az acr credential show -n $(ACR_NAME) --query "passwords[0].value" -o tsv) \
+            -n $(NAMESPACE) --dry-run=client -o yaml | kubectl apply -f -
+
+          echo "Deploying Backend..."
+          kubectl apply -f manifests/deployment-backend.yaml -n $(NAMESPACE)
+          
+          echo "Deploying Frontend..."
+          kubectl apply -f manifests/deployment-frontend.yaml -n $(NAMESPACE)
+          
+          echo "Deploying Ingress..."
+          kubectl apply -f manifests/ingress.yaml -n $(NAMESPACE)
+
+          echo "Deployment Completed!"
