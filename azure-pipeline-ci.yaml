@@ -1,0 +1,135 @@
+trigger:
+- none  # Manual trigger
+
+pool:
+  name: 'Newpool'
+  demands:
+    - agent.name -equals vmagent
+
+variables:
+  SONAR_PROJECT_KEY: 'backend-sonar-key'
+  SONAR_PROJECT_NAME: 'backend-springboot'
+  SONAR_PROJECT_VERSION: '1.0'
+  SONAR_SERVICE_CONNECTION: 'yamunaSonar'
+  SONAR_HOST_URL: 'http://4.213.160.146:9000/'
+  ACR_SERVICE_CONNECTION: 'yamunaACR'
+  IMAGE_NAME: 'backend-app'
+  BUILD_ARTIFACT_NAME: 'drop'
+  AZURE_SERVICE_CONNECTION: 'yamunaARM'
+  STORAGE_ACCOUNT_NAME: 'yamuna88351'
+  CONTAINER_NAME: 'backend-artifact'
+
+stages:
+# -------------------------------------------------------
+# Stage 1: SonarQube Code Analysis (Backend)
+# -------------------------------------------------------
+- stage: SonarQubeAnalysis
+  displayName: "SonarQube Code Analysis (Backend)"
+  jobs:
+  - job: SonarQube
+    pool:
+      name: 'Newpool'
+    steps:
+    - checkout: self
+
+    - task: SonarQubePrepare@5
+      displayName: "Prepare SonarQube Analysis"
+      inputs:
+        SonarQube: '$(SONAR_SERVICE_CONNECTION)'
+        scannerMode: 'Other'
+        configMode: 'manual'
+        cliProjectKey: '$(SONAR_PROJECT_KEY)'
+        cliProjectName: '$(SONAR_PROJECT_NAME)'
+        cliProjectVersion: '$(SONAR_PROJECT_VERSION)'
+        extraProperties: |
+          sonar.host.url=$(SONAR_HOST_URL)
+          sonar.login=$(SONAR_TOKEN)
+
+    - task: Maven@4
+      displayName: 'Build and Analyze with SonarQube'
+      inputs:
+        mavenPomFile: 'backend/pom.xml'
+        goals: 'clean verify sonar:sonar'
+        publishJUnitResults: true
+
+    - task: SonarQubePublish@5
+      displayName: "Publish SonarQube Results"
+      inputs:
+        pollingTimeoutSec: '300'
+
+# -------------------------------------------------------
+# Stage 2: Build & Upload Artifact
+# -------------------------------------------------------
+- stage: BuildAndUpload
+  displayName: "Build and Upload Backend Artifact"
+  dependsOn: SonarQubeAnalysis
+  jobs:
+  - job: Build
+    pool:
+      name: 'Newpool'
+    steps:
+    - checkout: self
+
+    - task: Maven@4
+      displayName: "Build Backend JAR"
+      inputs:
+        mavenPomFile: 'backend/pom.xml'
+        goals: 'clean package -DskipTests=true'
+
+    - task: CopyFiles@2
+      displayName: "Copy JAR to Artifact Staging"
+      inputs:
+        SourceFolder: 'backend/target'
+        Contents: '*.jar'
+        TargetFolder: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
+
+    - task: PublishBuildArtifacts@1
+      displayName: "Publish Build Artifact"
+      inputs:
+        PathtoPublish: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
+        ArtifactName: '$(BUILD_ARTIFACT_NAME)'
+        publishLocation: 'Container'
+
+    - task: AzureCLI@2
+      displayName: "Upload Artifact to Azure Blob Storage"
+      inputs:
+        azureSubscription: '$(AZURE_SERVICE_CONNECTION)'
+        scriptType: 'bash'
+        scriptLocation: 'inlineScript'
+        inlineScript: |
+          az storage container create --name $(CONTAINER_NAME) --account-name $(STORAGE_ACCOUNT_NAME) --auth-mode login
+          az storage blob upload-batch --account-name $(STORAGE_ACCOUNT_NAME) --destination $(CONTAINANER_NAME) --source "$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)" --overwrite --auth-mode login
+
+# -------------------------------------------------------
+# Stage 3: Docker Build & Push
+# -------------------------------------------------------
+- stage: DockerBuildPush
+  displayName: "Build and Push Docker Image (Backend)"
+  dependsOn: BuildAndUpload
+  jobs:
+  - job: Docker
+    pool:
+      name: 'Newpool'
+    steps:
+    - checkout: self
+
+    # This task rebuilds the JAR. A more efficient approach would be to
+    # download the artifact from the 'BuildAndUpload' stage.
+    # However, this syntax is still valid.
+    - task: Maven@4
+      displayName: "Rebuild Backend JAR (if not exists)"
+      inputs:
+        mavenPomFile: 'backend/pom.xml'
+        goals: 'clean package -DskipTests=true'
+
+    - task: Docker@2
+      displayName: "Build and Push Docker Image to ACR"
+      inputs:
+        containerRegistry: '$(ACR_SERVICE_CONNECTION)'
+        repository: '$(IMAGE_NAME)'
+        command: 'buildAndPush'
+        Dockerfile: 'backend/Dockerfile'
+        buildContext: 'backend'
+        tags: |
+          latest
+          $(Build.BuildId)
