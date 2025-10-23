@@ -25,7 +25,7 @@ variables:
   SONAR_PROJECT_NAME_FE: 'frontend-springboot'
   IMAGE_NAME_FE: 'frontend-app'
   CONTAINER_NAME_FE: 'frontend-artifact'
-  BACKEND_API_URL: 'http://backend-app:8086/docs' # ✅ Ensure frontend connects to backend container
+  BACKEND_API_URL: 'http://backend-app:8086/docs' # Ensure frontend connects to backend container
 
 stages:
 # -------------------------------------------------------
@@ -60,42 +60,6 @@ stages:
         goals: 'clean verify sonar:sonar'
         publishJUnitResults: true
 
-    - task: SonarQubePublish@5
-      displayName: "Publish SonarQube Results"
-      inputs:
-        pollingTimeoutSec: '300'
-    
-# -------------------------------------------------------
-# Stage 1: SonarQube Code Analysis (Frontend)
-# -------------------------------------------------------
-- stage: SonarQubeAnalysisFE
-  displayName: "SonarQube Code Analysis (Frontend)"
-  jobs:
-  - job: SonarQube
-    pool:
-      name: 'Newpool'
-    steps:
-    - checkout: self
-    - task: SonarQubePrepare@5
-      displayName: "Prepare SonarQube Analysis"
-      inputs:
-        SonarQube: '$(SONAR_SERVICE_CONNECTION)'
-        scannerMode: 'Other'
-        configMode: 'manual'
-        cliProjectKey: '$(SONAR_PROJECT_KEY_FE)'
-        cliProjectName: '$(SONAR_PROJECT_NAME_FE)'
-        cliProjectVersion: '$(SONAR_PROJECT_VERSION)'
-        extraProperties: |
-          sonar.host.url=$(SONAR_HOST_URL)
-          sonar.login=$(SONAR_TOKEN)
-          
-    - task: Maven@4
-      displayName: 'Build and Analyze with SonarQube'
-      inputs:
-        mavenPomFile: 'frontend/pom.xml'
-        goals: 'clean verify sonar:sonar'
-        publishJUnitResults: true
-        
     - task: SonarQubePublish@5
       displayName: "Publish SonarQube Results"
       inputs:
@@ -142,7 +106,79 @@ stages:
         scriptLocation: 'inlineScript'
         inlineScript: |
           az storage container create --name $(CONTAINER_NAME) --account-name $(STORAGE_ACCOUNT_NAME) --auth-mode login
-          az storage blob upload-batch --account-name $(STORAGE_ACCOUNT_NAME) --destination $(CONTAINANER_NAME) --source "$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)" --overwrite --auth-mode login
+          az storage blob upload-batch --account-name $(STORAGE_ACCOUNT_NAME) --destination $(CONTAINER_NAME) --source "$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)" --overwrite --auth-mode login
+
+
+# -------------------------------------------------------
+# Stage 3: Docker Build & Push (Backend)
+# -------------------------------------------------------
+- stage: DockerBuildPushBE
+  displayName: "Build and Push Docker Image (Backend)"
+  dependsOn: BuildAndUploadBE
+  jobs:
+  - job: Docker
+    pool:
+      name: 'Newpool'
+    steps:
+    - checkout: self
+
+    # This task rebuilds the JAR. A more efficient approach would be to
+    # download the artifact from the 'BuildAndUpload' stage.
+    # However, this syntax is still valid.
+    - task: Maven@4
+      displayName: "Rebuild Backend JAR (if not exists)"
+      inputs:
+        mavenPomFile: 'backend/pom.xml'
+        goals: 'clean package -DskipTests=true'
+
+    - task: Docker@2
+      displayName: "Build and Push Docker Image to ACR"
+      inputs:
+        containerRegistry: '$(ACR_SERVICE_CONNECTION)'
+        repository: '$(IMAGE_NAME)'
+        command: 'buildAndPush'
+        Dockerfile: 'backend/Dockerfile'
+        buildContext: 'backend'
+        tags: |
+          latest
+          $(Build.BuildId)
+
+
+# -------------------------------------------------------
+# Stage 1: SonarQube Code Analysis (Frontend)
+# -------------------------------------------------------
+- stage: SonarQubeAnalysisFE
+  displayName: "SonarQube Code Analysis (Frontend)"
+  jobs:
+  - job: SonarQube
+    pool:
+      name: 'Newpool'
+    steps:
+    - checkout: self
+    - task: SonarQubePrepare@5
+      displayName: "Prepare SonarQube Analysis"
+      inputs:
+        SonarQube: '$(SONAR_SERVICE_CONNECTION)'
+        scannerMode: 'Other'
+        configMode: 'manual'
+        cliProjectKey: '$(SONAR_PROJECT_KEY_FE)'
+        cliProjectName: '$(SONAR_PROJECT_NAME_FE)'
+        cliProjectVersion: '$(SONAR_PROJECT_VERSION)'
+        extraProperties: |
+          sonar.host.url=$(SONAR_HOST_URL)
+          sonar.login=$(SONAR_TOKEN)
+          
+    - task: Maven@4
+      displayName: 'Build and Analyze with SonarQube'
+      inputs:
+        mavenPomFile: 'frontend/pom.xml'
+        goals: 'clean verify sonar:sonar'
+        publishJUnitResults: true
+        
+    - task: SonarQubePublish@5
+      displayName: "Publish SonarQube Results"
+      inputs:
+        pollingTimeoutSec: '300'
 
 # -------------------------------------------------------
 # Stage 2: Build & Upload Artifact (Frontend)
@@ -185,40 +221,6 @@ stages:
         inlineScript: |
           az storage container create --account-name $(STORAGE_ACCOUNT_NAME) --name $(CONTAINER_NAME_FE) --auth-mode login
           az storage blob upload-batch --account-name $(STORAGE_ACCOUNT_NAME) --destination $(CONTAINER_NAME_FE) --source "$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)" --overwrite --auth-mode login
-
-# -------------------------------------------------------
-# Stage 3: Docker Build & Push (Backend)
-# -------------------------------------------------------
-- stage: DockerBuildPushBE
-  displayName: "Build and Push Docker Image (Backend)"
-  dependsOn: BuildAndUploadBE
-  jobs:
-  - job: Docker
-    pool:
-      name: 'Newpool'
-    steps:
-    - checkout: self
-
-    # This task rebuilds the JAR. A more efficient approach would be to
-    # download the artifact from the 'BuildAndUpload' stage.
-    # However, this syntax is still valid.
-    - task: Maven@4
-      displayName: "Rebuild Backend JAR (if not exists)"
-      inputs:
-        mavenPomFile: 'backend/pom.xml'
-        goals: 'clean package -DskipTests=true'
-
-    - task: Docker@2
-      displayName: "Build and Push Docker Image to ACR"
-      inputs:
-        containerRegistry: '$(ACR_SERVICE_CONNECTION)'
-        repository: '$(IMAGE_NAME)'
-        command: 'buildAndPush'
-        Dockerfile: 'backend/Dockerfile'
-        buildContext: 'backend'
-        tags: |
-          latest
-          $(Build.BuildId)
 
 # -------------------------------------------------------
 # Stage 3: Docker Build & Push (Frontend)
