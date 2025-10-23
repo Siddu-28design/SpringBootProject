@@ -2,12 +2,13 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: yamuna-ingress
+  namespace: springboot
   annotations:
-    kubernetes.io/ingress.class: nginx
     nginx.ingress.kubernetes.io/rewrite-target: /
 spec:
+  ingressClassName: nginx
   rules:
-    - host: yamunaapp.com   #  Replace with your custom DNS (optional)
+    - host: yamunaapp.com   # Replace with your custom DNS if needed
       http:
         paths:
           - path: /api
