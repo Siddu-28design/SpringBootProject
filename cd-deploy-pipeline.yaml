@@ -8,9 +8,9 @@ pool:
 
 variables:
   ACR_NAME: 'yamunaACR'
+  ACR_RG: 'yamunaRG'            # set to the resource group where the ACR actually lives
   AKS_NAME: 'yamunaaks-aks'
-  RESOURCE_GROUP: 'rg-aks-demo'
-  ACR_RG: 'yamunaRG'
+  RESOURCE_GROUP: 'rg-aks-demo' # resource group where the AKS cluster lives
   BACKEND_MANIFEST: 'manifests/deployment-backend.yaml'
   FRONTEND_MANIFEST: 'manifests/deployment-frontend.yaml'
   INGRESS_MANIFEST: 'manifests/ingress.yaml'
@@ -24,7 +24,7 @@ steps:
   displayName: 'Checkout source code'
 
 # -----------------------------
-# Step 2: Azure Login
+# Step 2: Azure Login (noop, ensures AzureCLI task context)
 # -----------------------------
 - task: AzureCLI@2
   displayName: 'Azure Login'
@@ -33,10 +33,10 @@ steps:
     scriptType: 'bash'
     scriptLocation: 'inlineScript'
     inlineScript: |
-      echo "Azure login successful"
+      echo "Azure login via service connection: yamunaARM"
 
 # -----------------------------
-# Step 3: Get AKS Credentials
+# Step 3: Get AKS Credentials (writes kubeconfig for subsequent kubectl)
 # -----------------------------
 - task: AzureCLI@2
   displayName: 'Get AKS credentials'
@@ -45,12 +45,19 @@ steps:
     scriptType: 'bash'
     scriptLocation: 'inlineScript'
     inlineScript: |
-      az aks get-credentials --resource-group $RESOURCE_GROUP --name $AKS_NAME --overwrite-existing
-      kubectl cluster-info
-      kubectl get nodes
+      set -euo pipefail
+      echo "Getting AKS credentials for cluster '$(AKS_NAME)' in RG '$(RESOURCE_GROUP)'..."
+      az aks get-credentials --resource-group "$(RESOURCE_GROUP)" --name "$(AKS_NAME)" --overwrite-existing
+      echo "Client kubectl version:"
+      kubectl version --client --short || true
+      echo "Cluster info (if reachable):"
+      kubectl cluster-info || true
+      echo "Nodes (if reachable):"
+      kubectl get nodes --no-headers || true
 
-
-# Delete old namespace if exists
+# -----------------------------
+# Step 4: Delete Old Namespace if Exists (optional)
+# -----------------------------
 - task: AzureCLI@2
   displayName: 'Delete Old Namespace if Exists'
   inputs:
@@ -58,9 +65,17 @@ steps:
     scriptType: 'bash'
     scriptLocation: 'inlineScript'
     inlineScript: |
-      kubectl get namespace $(NAMESPACE) >/dev/null 2>&1 && kubectl delete namespace $(NAMESPACE) || echo "Namespace not found"
+      set -euo pipefail
+      if kubectl get namespace "$(NAMESPACE)" >/dev/null 2>&1; then
+        echo "Namespace '$(NAMESPACE)' exists — deleting..."
+        kubectl delete namespace "$(NAMESPACE)"
+      else
+        echo "Namespace '$(NAMESPACE)' not found — skipping delete."
+      fi
 
-# Create namespace and ACR secret
+# -----------------------------
+# Step 5: Create Namespace and ACR Secret (idempotent + defensive)
+# -----------------------------
 - task: AzureCLI@2
   displayName: 'Create Namespace and ACR Secret'
   inputs:
@@ -68,50 +83,92 @@ steps:
     scriptType: 'bash'
     scriptLocation: 'inlineScript'
     inlineScript: |
-      kubectl create namespace $(NAMESPACE) --dry-run=client -o yaml | kubectl apply -f -
+      set -euo pipefail
 
-      ACR_USERNAME=$(az acr credential show --name $(ACR_NAME) --resource-group $(ACR_RG) --query username -o tsv)
-      ACR_PASSWORD=$(az acr credential show --name $(ACR_NAME) --resource-group $(ACR_RG) --query passwords[0].value -o tsv)
+      echo "Creating namespace '$(NAMESPACE)' (idempotent)..."
+      kubectl create namespace "$(NAMESPACE)" --dry-run=client -o yaml | kubectl apply -f -
 
+      echo "Verifying ACR '$(ACR_NAME)' exists in resource group '$(ACR_RG)'..."
+      if ! az acr show --name "$(ACR_NAME)" --resource-group "$(ACR_RG)" >/dev/null 2>&1; then
+        echo "ERROR: ACR '$(ACR_NAME)' not found in resource group '$(ACR_RG)'."
+        echo "Available ACRs in subscription:"
+        az acr list --query '[].{name:name,resourceGroup:resourceGroup}' -o table || true
+        exit 1
+      fi
+
+      echo "Retrieving ACR credentials..."
+      ACR_USERNAME=$(az acr credential show --name "$(ACR_NAME)" --resource-group "$(ACR_RG)" --query username -o tsv)
+      ACR_PASSWORD=$(az acr credential show --name "$(ACR_NAME)" --resource-group "$(ACR_RG)" --query passwords[0].value -o tsv)
+
+      if [ -z "${ACR_USERNAME:-}" ] || [ -z "${ACR_PASSWORD:-}" ]; then
+        echo "ERROR: Failed to read ACR credentials for $(ACR_NAME) in RG $(ACR_RG)."
+        az acr show --name "$(ACR_NAME)" --resource-group "$(ACR_RG)" || true
+        exit 1
+      fi
+
+      echo "Creating docker-registry secret 'acr-secret' in namespace '$(NAMESPACE)'..."
       kubectl create secret docker-registry acr-secret \
-        --docker-server=$(ACR_NAME).azurecr.io \
-        --docker-username=$ACR_USERNAME \
-        --docker-password=$ACR_PASSWORD \
+        --docker-server="$(ACR_NAME).azurecr.io" \
+        --docker-username="${ACR_USERNAME}" \
+        --docker-password="${ACR_PASSWORD}" \
         --docker-email=admin@example.com \
-        -n $(NAMESPACE) --dry-run=client -o yaml | kubectl apply -f -
+        -n "$(NAMESPACE)" --dry-run=client -o yaml | kubectl apply -f -
 
 # -----------------------------
-# Step 4: Deploy Backend
+# Diagnostic: confirm kubectl can access the cluster
 # -----------------------------
-- task: KubernetesManifest@1
-  displayName: 'Deploy Backend to AKS'
+- task: AzureCLI@2
+  displayName: 'Check kubectl access (diagnostic)'
   inputs:
-    action: 'deploy'
-    #kubernetesServiceConnection: 'yamunaAKS'
-    namespace: '$(NAMESPACE)'
-    manifests: |
-      $(BACKEND_MANIFEST)
+    azureSubscription: 'yamunaARM'
+    scriptType: 'bash'
+    scriptLocation: 'inlineScript'
+    inlineScript: |
+      echo "Current kube context:"
+      kubectl config current-context || true
+      echo "--- namespaces ---"
+      kubectl get ns || true
+      echo "--- pods in namespace (if any) ---"
+      kubectl get pods -n "$(NAMESPACE)" || true
 
 # -----------------------------
-# Step 5: Deploy Frontend
+# Step 6: Deploy Backend (kubectl apply)
 # -----------------------------
-- task: KubernetesManifest@1
-  displayName: 'Deploy Frontend to AKS'
+- task: AzureCLI@2
+  displayName: 'Deploy Backend (kubectl apply)'
   inputs:
-    action: 'deploy'
-    #kubernetesServiceConnection: 'yamunaAKS'
-    namespace: '$(NAMESPACE)'
-    manifests: |
-      $(FRONTEND_MANIFEST)
+    azureSubscription: 'yamunaARM'
+    scriptType: 'bash'
+    scriptLocation: 'inlineScript'
+    inlineScript: |
+      set -euo pipefail
+      echo "Applying backend manifest: $(BACKEND_MANIFEST)"
+      kubectl apply -f "$(Build.SourcesDirectory)/$(BACKEND_MANIFEST)" -n "$(NAMESPACE)"
 
 # -----------------------------
-# Step 6: Deploy Ingress
+# Step 7: Deploy Frontend (kubectl apply)
 # -----------------------------
-- task: KubernetesManifest@1
-  displayName: 'Deploy Ingress'
+- task: AzureCLI@2
+  displayName: 'Deploy Frontend (kubectl apply)'
   inputs:
-    action: 'deploy'
-    #kubernetesServiceConnection: 'yamunaAKS'
-    namespace: '$(NAMESPACE)'
-    manifests: |
-      $(INGRESS_MANIFEST)
+    azureSubscription: 'yamunaARM'
+    scriptType: 'bash'
+    scriptLocation: 'inlineScript'
+    inlineScript: |
+      set -euo pipefail
+      echo "Applying frontend manifest: $(FRONTEND_MANIFEST)"
+      kubectl apply -f "$(Build.SourcesDirectory)/$(FRONTEND_MANIFEST)" -n "$(NAMESPACE)"
+
+# -----------------------------
+# Step 8: Deploy Ingress (kubectl apply)
+# -----------------------------
+- task: AzureCLI@2
+  displayName: 'Deploy Ingress (kubectl apply)'
+  inputs:
+    azureSubscription: 'yamunaARM'
+    scriptType: 'bash'
+    scriptLocation: 'inlineScript'
+    inlineScript: |
+      set -euo pipefail
+      echo "Applying ingress manifest: $(INGRESS_MANIFEST)"
+      kubectl apply -f "$(Build.SourcesDirectory)/$(INGRESS_MANIFEST)" -n "$(NAMESPACE)"
