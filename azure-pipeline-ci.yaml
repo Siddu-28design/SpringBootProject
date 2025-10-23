@@ -25,7 +25,7 @@ variables:
   SONAR_PROJECT_NAME_FE: 'frontend-springboot'
   IMAGE_NAME_FE: 'frontend-app'
   CONTAINER_NAME_FE: 'frontend-artifact'
-  BACKEND_API_URL: 'http://backend-app:8086/docs' # Ensure frontend connects to backend container
+  BACKEND_API_URL: 'http://backend-app:8086/' # Ensure frontend connects to backend container
 
 stages:
 # -------------------------------------------------------
