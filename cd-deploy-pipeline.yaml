@@ -9,7 +9,7 @@ pool:
 variables:
   ACR_NAME: 'yamunaACR'
   AKS_NAME: 'yamunaaks-aks'
-  RESOURCE_GROUP: 'rg-aks-demo'
+  ACR_RG: 'rg-aks-demo'
   BACKEND_MANIFEST: 'manifests/deployment-backend.yaml'
   FRONTEND_MANIFEST: 'manifests/deployment-frontend.yaml'
   INGRESS_MANIFEST: 'manifests/ingress.yaml'
@@ -44,7 +44,7 @@ steps:
     scriptType: 'bash'
     scriptLocation: 'inlineScript'
     inlineScript: |
-      az aks get-credentials --resource-group $RESOURCE_GROUP --name $AKS_NAME --overwrite-existing
+      az aks get-credentials --resource-group $ACR_RG --name $AKS_NAME --overwrite-existing
       kubectl cluster-info
       kubectl get nodes
 
