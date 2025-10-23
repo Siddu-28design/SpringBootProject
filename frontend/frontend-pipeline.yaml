@@ -18,7 +18,7 @@ variables:
   AZURE_SERVICE_CONNECTION: 'yamunaARM'
   STORAGE_ACCOUNT_NAME: 'yamuna88351'
   CONTAINER_NAME: 'frontend-artifact'
-  BACKEND_API_URL: 'http://backend-app:8080' # ✅ Ensure frontend connects to backend container
+  BACKEND_API_URL: 'http://backend-app:8086' # ✅ Ensure frontend connects to backend container
 
 stages:
 # -------------------------------------------------------
