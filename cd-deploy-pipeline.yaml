@@ -45,7 +45,39 @@ steps:
     scriptLocation: 'inlineScript'
     inlineScript: |
       az aks get-credentials --resource-group $RESOURCE_GROUP --name $AKS_NAME --overwrite-existing
+      kubectl cluster-info
       kubectl get nodes
+
+
+# Delete old namespace if exists
+- task: AzureCLI@2
+  displayName: 'Delete Old Namespace if Exists'
+  inputs:
+    azureSubscription: 'yamunaARM'
+    scriptType: 'bash'
+    scriptLocation: 'inlineScript'
+    inlineScript: |
+      kubectl get namespace $(NAMESPACE) >/dev/null 2>&1 && kubectl delete namespace $(NAMESPACE) || echo "Namespace not found"
+
+# Create namespace and ACR secret
+- task: AzureCLI@2
+  displayName: 'Create Namespace and ACR Secret'
+  inputs:
+    azureSubscription: 'yamunaARM'
+    scriptType: 'bash'
+    scriptLocation: 'inlineScript'
+    inlineScript: |
+      kubectl create namespace $(NAMESPACE) --dry-run=client -o yaml | kubectl apply -f -
+
+      ACR_USERNAME=$(az acr credential show --name $(ACR_NAME) --resource-group $(ACR_RG) --query username -o tsv)
+      ACR_PASSWORD=$(az acr credential show --name $(ACR_NAME) --resource-group $(ACR_RG) --query passwords[0].value -o tsv)
+
+      kubectl create secret docker-registry acr-secret \
+        --docker-server=$(ACR_NAME).azurecr.io \
+        --docker-username=$ACR_USERNAME \
+        --docker-password=$ACR_PASSWORD \
+        --docker-email=admin@example.com \
+        -n $(NAMESPACE) --dry-run=client -o yaml | kubectl apply -f -
 
 # -----------------------------
 # Step 4: Deploy Backend
