@@ -1,29 +1,36 @@
-# root/manifests/ingress.yaml (FIXED FOR RAW IP ACCESS)
+# root/manifests/ingress.yaml (FIXED FOR AKS APP ROUTING)
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: yamuna-ingress
   namespace: springboot
   annotations:
-    # Retaining the rewrite annotation, as it might be needed by your app
-    nginx.ingress.kubernetes.io/rewrite-target: / 
+    # 1. Use the correct Ingress Class Name for AKS App Routing
+    ingressClassName: addon-http-application-routing 
+    
+    # 2. Enable regex path matching
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    
+    # 3. Rewrite rule: capture the path AFTER the matched prefix and pass it as $2
+    # This is CRITICAL for correctly routing /api/endpoint -> /endpoint
+    nginx.ingress.kubernetes.io/rewrite-target: /$2 
 spec:
-  # Crucial FIX: Use the correct Ingress Class Name for AKS App Routing
+  # The ingressClassName field is now under spec (not annotations), 
+  # which is the modern standard used by the AKS App Routing Add-on.
   ingressClassName: addon-http-application-routing 
-  
-  # REMOVE THE HOST FIELD FOR RAW IP ACCESS
   rules:
+    # Only keep the default rule (without a host) for raw IP access (20.239.22.76)
     - http:
         paths:
-          # Path for the backend API
-          - path: /api
+          # Backend: Matches /api, /api/, and /api/something. Passes 'something' to the backend.
+          - path: /api(/|$)(.*)
             pathType: Prefix
             backend:
               service:
                 name: backend-service
                 port:
                   number: 8086
-          # Root path for the frontend
+          # Frontend: Matches the root path /
           - path: /
             pathType: Prefix
             backend:
