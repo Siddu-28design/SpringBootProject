@@ -87,7 +87,7 @@ steps:
   displayName: 'Deploy Backend to AKS'
   inputs:
     action: 'deploy'
-    kubernetesServiceConnection: 'yamunaAKS'
+    #kubernetesServiceConnection: 'yamunaAKS'
     namespace: '$(NAMESPACE)'
     manifests: |
       $(BACKEND_MANIFEST)
@@ -99,7 +99,7 @@ steps:
   displayName: 'Deploy Frontend to AKS'
   inputs:
     action: 'deploy'
-    kubernetesServiceConnection: 'yamunaAKS'
+    #kubernetesServiceConnection: 'yamunaAKS'
     namespace: '$(NAMESPACE)'
     manifests: |
       $(FRONTEND_MANIFEST)
@@ -111,7 +111,7 @@ steps:
   displayName: 'Deploy Ingress'
   inputs:
     action: 'deploy'
-    kubernetesServiceConnection: 'yamunaAKS'
+    #kubernetesServiceConnection: 'yamunaAKS'
     namespace: '$(NAMESPACE)'
     manifests: |
       $(INGRESS_MANIFEST)
