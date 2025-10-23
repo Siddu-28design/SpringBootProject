@@ -31,7 +31,7 @@ stages:
 # -------------------------------------------------------
 # Stage 1: SonarQube Code Analysis (Backend)
 # -------------------------------------------------------
-- stage: SonarQubeAnalysis
+- stage: SonarQubeAnalysisBE
   displayName: "SonarQube Code Analysis (Backend)"
   jobs:
   - job: SonarQube
@@ -68,7 +68,7 @@ stages:
 # -------------------------------------------------------
 # Stage 1: SonarQube Code Analysis (Frontend)
 # -------------------------------------------------------
-- stage: SonarQubeAnalysis
+- stage: SonarQubeAnalysisFE
   displayName: "SonarQube Code Analysis (Frontend)"
   jobs:
   - job: SonarQube
@@ -104,9 +104,9 @@ stages:
 # -------------------------------------------------------
 # Stage 2: Build & Upload Artifact (Backend)
 # -------------------------------------------------------
-- stage: BuildAndUpload
+- stage: BuildAndUploadBE
   displayName: "Build and Upload Backend Artifact"
-  dependsOn: SonarQubeAnalysis
+  dependsOn: SonarQubeAnalysisBE
   jobs:
   - job: Build
     pool:
@@ -147,9 +147,9 @@ stages:
 # -------------------------------------------------------
 # Stage 2: Build & Upload Artifact (Frontend)
 # -------------------------------------------------------
-- stage: BuildAndUpload
+- stage: BuildAndUploadFE
   displayName: "Build and Upload Frontend Artifact"
-  dependsOn: SonarQubeAnalysis
+  dependsOn: SonarQubeAnalysisFE
   jobs:
   - job: Build
     pool:
@@ -189,9 +189,9 @@ stages:
 # -------------------------------------------------------
 # Stage 3: Docker Build & Push (Backend)
 # -------------------------------------------------------
-- stage: DockerBuildPush
+- stage: DockerBuildPushBE
   displayName: "Build and Push Docker Image (Backend)"
-  dependsOn: BuildAndUpload
+  dependsOn: BuildAndUploadBE
   jobs:
   - job: Docker
     pool:
@@ -223,9 +223,9 @@ stages:
 # -------------------------------------------------------
 # Stage 3: Docker Build & Push (Frontend)
 # -------------------------------------------------------
-- stage: DockerBuildPush
+- stage: DockerBuildPushFE
   displayName: "Build and Push Docker Image (Frontend)"
-  dependsOn: BuildAndUpload
+  dependsOn: BuildAndUploadFE
   jobs:
   - job: Docker
     pool:
