@@ -19,12 +19,13 @@ spec:
         - name: acr-secret
       containers:
         - name: backend
-          image: yamunaacr.azurecr.io/backend-app:latest
+          image: yamunaacr.azurecr.io/backend-app:v1
           ports:
             - containerPort: 8086
+          # <<<--- CRITICAL FIX: Tell Spring Boot to trust proxy headers --->>>
           env:
-            - name: SPRING_SECURITY_CSRF_ENABLED
-              value: "false"
+            - name: SERVER_FORWARD_HEADERS_STRATEGY
+              value: NATIVE
 ---
 apiVersion: v1
 kind: Service
