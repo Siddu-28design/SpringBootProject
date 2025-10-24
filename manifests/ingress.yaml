@@ -5,43 +5,42 @@ metadata:
   namespace: springboot
   annotations:
     kubernetes.io/ingress.class: nginx
-
-    # 1. Disabling request buffering (necessary for session stability)
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
     nginx.ingress.kubernetes.io/proxy-buffering: "off"
-    
-    # 2. CRITICAL SESSION FIX 1: Stabilizes session cookies
     nginx.ingress.kubernetes.io/service-upstream: "true"
-    
-    # 3. CRITICAL SESSION FIX 2: Ensures Spring Security trusts the HTTPS connection
-    #nginx.ingress.kubernetes.io/configuration-snippet: |
-      #proxy_set_header X-Forwarded-Proto $scheme;
-      
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header Host $host;
 spec:
   rules:
     - http:
         paths:
-          # <<<--- FINAL ROUTING FIX: /login MUST go to the Frontend Service (8085) where security runs --->>>
-          - path: /login
-            pathType: Exact 
-            backend:
-              service:
-                name: frontend-service  # <--- CORRECTED!
-                port:
-                  number: 8085        # <--- CORRECTED!
-
-          # Routes /docs to the backend (Correct for API access)
-          - path: /docs
-            pathType: Prefix
-            backend:
-              service:
-                name: backend-service
-                port:
-                  number: 8086      #
-                  
           - path: /
             pathType: Prefix
             backend:
               service:
                 name: frontend-service
                 port:
-                  number: 8085     #
+                  number: 8085 
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: backend-service
+                port:
+                  number: 8086
+          - path: /login
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend-service
+                port:
+                  number: 8085
+          - path: /docs
+            pathType: Prefix
+            backend:
+              service:
+                name: backend-service
+                port:
+                  number: 8086
