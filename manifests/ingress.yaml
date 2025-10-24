@@ -4,19 +4,19 @@ metadata:
   name: yamuna-ingress
   namespace: springboot
   annotations:
+    # Use NGINX ingress controller
     kubernetes.io/ingress.class: nginx
 
-    # Disable buffering to prevent CSRF/session issues
+    # Disable proxy buffering to prevent CSRF/session issues
     nginx.ingress.kubernetes.io/proxy-buffering: "off"
 
-    # <<<--- Inject dummy CSRF token to bypass Spring Security 403 --->
-    nginx.ingress.kubernetes.io/configuration-snippet: |
-      proxy_set_header X-CSRF-TOKEN "dummy-token";
-
 spec:
+  # Recommended over deprecated annotation
+  ingressClassName: nginx
   rules:
     - http:
         paths:
+          # Frontend path
           - path: /
             pathType: Prefix
             backend:
@@ -25,6 +25,7 @@ spec:
                 port:
                   number: 8085
 
+          # Backend path
           - path: /docs
             pathType: Prefix
             backend:
