@@ -19,7 +19,7 @@ spec:
         - name: acr-secret
       containers:
         - name: frontend
-          image: yamunaacr.azurecr.io/frontend-app:v1  # Updated tag from 'latest' to 'v1'
+          image: yamunaacr.azurecr.io/frontend-app:latest  # Updated tag from 'latest' to 'v1'
           ports:
             - containerPort: 8085
           env:
