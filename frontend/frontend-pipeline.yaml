@@ -128,7 +128,7 @@ stages:
         Dockerfile: 'frontend/Dockerfile'
         buildContext: 'frontend'
         tags: |
-          v1
+          latest
           $(Build.BuildId)
         arguments: |
           --build-arg BACKEND=$(BACKEND_API_URL)
