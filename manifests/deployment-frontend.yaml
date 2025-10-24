@@ -21,23 +21,25 @@ spec:
         - name: frontend
           image: yamunaacr.azurecr.io/frontend-app:latest
           ports:
-            - containerPort: 8085  #
+            - containerPort: 8085
           env:
             - name: BACKEND
               value: "http://backend-service:8086"
-            # <<<--- CRITICAL FIX: Add Proxy Trust to the Frontend App (where security runs) --->>>
             - name: SERVER_FORWARD_HEADERS_STRATEGY
-              value: NATIVE
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: frontend-service
-  namespace: springboot
-spec:
-  selector:
-    app: frontend
-  ports:
-    - port: 8085    #
-      targetPort: 8085    #
-  type: ClusterIP
+              value: "framework"
+            - name: SERVER_TOMCAT_REMOTEIP_PROTOCOL_HEADER
+              value: "X-Forwarded-Proto"
+            - name: SERVER_TOMCAT_REMOTEIP_REMOTE_IP_HEADER
+              value: "X-Forwarded-For"
+          readinessProbe:
+            httpGet:
+              path: /login
+              port: 8085
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /login
+              port: 8085
+            initialDelaySeconds: 60
+            periodSeconds: 30
