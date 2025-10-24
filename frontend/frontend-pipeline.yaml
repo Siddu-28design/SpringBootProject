@@ -4,7 +4,7 @@ trigger:
 pool:
   name: 'Newpool'
   demands:
-  - agent.name -equals vmagent
+    - agent.name -equals vmagent
 
 variables:
   SONAR_PROJECT_KEY: 'frontend-sonar-key'
@@ -111,8 +111,6 @@ stages:
       name: 'Newpool'
     steps:
     - checkout: self
-    
-    # This task rebuilds the JAR.
     - task: Maven@4
       displayName: "Rebuild Frontend JAR (if not exists)"
       inputs:
@@ -130,5 +128,4 @@ stages:
         tags: |
           latest
           $(Build.BuildId)
-        arguments: |
-          --build-arg BACKEND=$(BACKEND_API_URL)
+        arguments: '--build-arg BACKEND_API_URL=$(BACKEND_API_URL)'
