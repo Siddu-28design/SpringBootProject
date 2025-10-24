@@ -18,7 +18,7 @@ variables:
   AZURE_SERVICE_CONNECTION: 'yamunaARM'
   STORAGE_ACCOUNT_NAME: 'yamuna88351'
   CONTAINER_NAME: 'frontend-artifact'
-  BACKEND_API_URL: 'http://backend-app:8086'  # ✅ Ensure frontend connects to backend container
+  BACKEND_API_URL: 'http://backend-app:8086'
 
 stages:
 # -------------------------------------------------------
@@ -97,7 +97,7 @@ stages:
         scriptLocation: 'inlineScript'
         inlineScript: |
           az storage container create --account-name $(STORAGE_ACCOUNT_NAME) --name $(CONTAINER_NAME) --auth-mode login
-          az storage blob upload-batch --account-name $(STORAGE_ACCOUNT_NAME) --destination $(CONTAINER_NAME) --source "$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)" --overwrite --auth-mode login
+          az storage blob upload-batch --account-name $(STORAGE_ACCOUNT_NAME) --destination $(CONTAINER_NAME) --source "$(Build.ArtifactStDagingDirectory)/$(BUILD_ARTIFACT_NAME)" --overwrite --auth-mode login
 
 # -------------------------------------------------------
 # Stage 3: Docker Build & Push
@@ -119,30 +119,7 @@ stages:
         mavenPomFile: 'frontend/pom.xml'
         goals: 'clean package -DskipTests=true'
         
-    # ------------------- NEW TASK ADDED HERE -------------------
-    # This task renames the JAR created by Maven to the *exact*
-    # name the Dockerfile is expecting.
-    - task: Bash@3
-      displayName: 'Rename JAR to match Dockerfile'
-      inputs:
-        targetType: 'inline'
-        script: |
-          # Navigate to the target directory where the JAR was built
-          cd frontend/target
-          
-          # Find the first .jar file
-          JAR_FILE=$(find . -maxdepth 1 -name "*.jar" -print -quit)
-          
-          if [ -z "$JAR_FILE" ]; then
-            echo "##vso[task.logissue type=error]No .jar file found in frontend/target."
-            exit 1
-          fi
-          
-          echo "Found JAR: $JAR_FILE. Renaming to frontend-1.0-RELEASE.jar"
-          
-          # Rename it to the hardcoded name from the Dockerfile
-          mv "$JAR_FILE" ./frontend-1.0-RELEASE.jar
-    # ------------------- END OF NEW TASK -------------------
+    # --- BASH RENAME TASK WAS HERE AND IS NOW REMOVED ---
         
     - task: Docker@2
       displayName: "Build and Push Docker Image to ACR"
@@ -155,9 +132,6 @@ stages:
         tags: |
           latest
           $(Build.BuildId)
-        # ------------------- ARGUMENTS MODIFIED HERE -------------------
-        # Changed '--build-arg BACKEND_API_URL='
-        # to '--build-arg BACKEND=' to match the Dockerfile's CMD
+        # This argument is still required to pass the backend URL
         arguments: |
           --build-arg BACKEND=$(BACKEND_API_URL)
-        # ----------------- END OF MODIFICATION -----------------
