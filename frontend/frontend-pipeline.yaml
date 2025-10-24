@@ -97,7 +97,10 @@ stages:
         scriptLocation: 'inlineScript'
         inlineScript: |
           az storage container create --account-name $(STORAGE_ACCOUNT_NAME) --name $(CONTAINER_NAME) --auth-mode login
-          az storage blob upload-batch --account-name $(STORAGE_ACCOUNT_NAME) --destination $(CONTAINER_NAME) --source "$(Build.ArtifactStDagingDirectory)/$(BUILD_ARTIFACT_NAME)" --overwrite --auth-mode login
+          # ------------------- FIX WAS HERE -------------------
+          # Corrected Build.ArtifactStagingDirectory (removed extra 'D')
+          az storage blob upload-batch --account-name $(STORAGE_ACCOUNT_NAME) --destination $(CONTAINER_NAME) --source "$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)" --overwrite --auth-mode login
+          # ----------------- END OF FIX -----------------
 
 # -------------------------------------------------------
 # Stage 3: Docker Build & Push
@@ -119,8 +122,6 @@ stages:
         mavenPomFile: 'frontend/pom.xml'
         goals: 'clean package -DskipTests=true'
         
-    # --- BASH RENAME TASK WAS HERE AND IS NOW REMOVED ---
-        
     - task: Docker@2
       displayName: "Build and Push Docker Image to ACR"
       inputs:
@@ -132,6 +133,5 @@ stages:
         tags: |
           latest
           $(Build.BuildId)
-        # This argument is still required to pass the backend URL
         arguments: |
           --build-arg BACKEND=$(BACKEND_API_URL)
