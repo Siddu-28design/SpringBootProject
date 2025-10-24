@@ -4,28 +4,32 @@ metadata:
   name: yamuna-ingress
   namespace: springboot
   annotations:
-    # Use NGINX ingress controller
     kubernetes.io/ingress.class: nginx
 
-    # Disable proxy buffering to prevent CSRF/session issues
+    # 1. Disabling request buffering (necessary for session stability)
     nginx.ingress.kubernetes.io/proxy-buffering: "off"
-
+    
+    # 2. CRITICAL SESSION FIX 1: Stabilizes session cookies
+    nginx.ingress.kubernetes.io/service-upstream: "true"
+    
+    # 3. CRITICAL SESSION FIX 2: Ensures Spring Security trusts the HTTPS connection
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      proxy_set_header X-Forwarded-Proto $scheme;
+      
 spec:
-  # Recommended over deprecated annotation
-  ingressClassName: nginx
   rules:
     - http:
         paths:
-          # Frontend path
-          - path: /
-            pathType: Prefix
+          # <<<--- FINAL ROUTING FIX: /login MUST go to the Frontend Service (8085) where security runs --->>>
+          - path: /login
+            pathType: Exact 
             backend:
               service:
-                name: frontend-service
+                name: frontend-service  # <--- CORRECTED!
                 port:
-                  number: 8085
+                  number: 8085        # <--- CORRECTED!
 
-          # Backend path
+          # Routes /docs to the backend (Correct for API access)
           - path: /docs
             pathType: Prefix
             backend:
@@ -33,3 +37,12 @@ spec:
                 name: backend-service
                 port:
                   number: 8086
+                  
+          # Routes / to the frontend (Correct for UI/default page)
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend-service
+                port:
+                  number: 8085
