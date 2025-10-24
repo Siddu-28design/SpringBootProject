@@ -97,10 +97,7 @@ stages:
         scriptLocation: 'inlineScript'
         inlineScript: |
           az storage container create --account-name $(STORAGE_ACCOUNT_NAME) --name $(CONTAINER_NAME) --auth-mode login
-          # ------------------- FIX WAS HERE -------------------
-          # Corrected Build.ArtifactStagingDirectory (removed extra 'D')
           az storage blob upload-batch --account-name $(STORAGE_ACCOUNT_NAME) --destination $(CONTAINER_NAME) --source "$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)" --overwrite --auth-mode login
-          # ----------------- END OF FIX -----------------
 
 # -------------------------------------------------------
 # Stage 3: Docker Build & Push
@@ -131,7 +128,7 @@ stages:
         Dockerfile: 'frontend/Dockerfile'
         buildContext: 'frontend'
         tags: |
-          latest
+          v1
           $(Build.BuildId)
         arguments: |
           --build-arg BACKEND=$(BACKEND_API_URL)
