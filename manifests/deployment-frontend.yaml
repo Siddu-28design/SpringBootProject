@@ -23,11 +23,19 @@ spec:
           ports:
             - containerPort: 8085
           env:
-            - name: BACKEND
-              value: "http://backend-service:8086"
-            # <<<--- CRITICAL FIX: Add Proxy Trust to the Frontend App (where security runs) --->>>
+            # 1. CRITICAL FIX: Tell Spring Boot to trust proxy headers (fixes 403 on form submit)
             - name: SERVER_FORWARD_HEADERS_STRATEGY
               value: NATIVE
+            
+            # 2. CRITICAL SESSION FIX: Force the JSESSIONID cookie to be 'Secure'. 
+            # This is MANDATORY when using HTTPS via the Ingress, as browsers will reject 
+            # non-secure session cookies over a secure connection. (Fixes session loss on refresh)
+            - name: SERVER_SERVLET_SESSION_COOKIE_SECURE
+              value: "true"
+              
+            # 3. CRITICAL SESSION FIX: Set SameSite policy for modern browser security and compatibility.
+            - name: SERVER_SERVLET_SESSION_COOKIE_SAMESITE
+              value: Lax
 ---
 apiVersion: v1
 kind: Service
