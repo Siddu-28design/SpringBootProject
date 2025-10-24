@@ -129,5 +129,5 @@ stages:
         Dockerfile: 'backend/Dockerfile'
         buildContext: 'backend'
         tags: |
-          v1
+          latest
           $(Build.BuildId)
