@@ -6,7 +6,7 @@ metadata:
   labels:
     app: frontend
 spec:
-  replicas: 2
+  replicas: 2  #
   selector:
     matchLabels:
       app: frontend
@@ -21,7 +21,7 @@ spec:
         - name: frontend
           image: yamunaacr.azurecr.io/frontend-app:latest
           ports:
-            - containerPort: 8085
+            - containerPort: 8085   #
           env:
             # 1. CRITICAL FIX: Tell Spring Boot to trust proxy headers (fixes 403 on form submit)
             - name: SERVER_FORWARD_HEADERS_STRATEGY
@@ -46,6 +46,6 @@ spec:
   selector:
     app: frontend
   ports:
-    - port: 8085
-      targetPort: 8085
+    - port: 8085  #
+      targetPort: 8085  #
   type: ClusterIP
