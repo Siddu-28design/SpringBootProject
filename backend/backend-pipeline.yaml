@@ -120,8 +120,6 @@ stages:
         mavenPomFile: 'backend/pom.xml'
         goals: 'clean package -DskipTests=true'
     
-    # --- BASH RENAME TASK WAS HERE AND IS NOW REMOVED ---
-
     - task: Docker@2
       displayName: "Build and Push Docker Image to ACR"
       inputs:
@@ -129,7 +127,7 @@ stages:
         repository: '$(IMAGE_NAME)'
         command: 'buildAndPush'
         Dockerfile: 'backend/Dockerfile'
-        buildContext: 'backend' 
+        buildContext: 'backend'
         tags: |
-          latest
+          v1
           $(Build.BuildId)
