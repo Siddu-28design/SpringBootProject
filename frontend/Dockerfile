@@ -1,6 +1,11 @@
 FROM openjdk:8
 WORKDIR /app
-run mkdir -p src/main/webapp/resources target
-COPY src/main/webapp/* /app/src/main/webapp/
-COPY target/frontend-1.0-RELEASE.jar /app/target/frontend.jar
-CMD java -Dapi.host.baseurl=${BACKEND} -jar target/frontend.jar
+
+# Copy the built JAR file
+COPY target/frontend-1.0-RELEASE.jar /app/frontend.jar
+
+# Expose frontend port
+EXPOSE 8085
+
+# Run with backend URL parameter
+CMD ["java", "-jar", "/app/frontend.jar", "--server.port=8085"]
