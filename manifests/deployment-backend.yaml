@@ -22,6 +22,9 @@ spec:
           image: yamunaacr.azurecr.io/backend-app:v1
           ports:
             - containerPort: 8086
+          env:
+            - name: SPRING_SECURITY_CSRF_ENABLED
+              value: "false"
 ---
 apiVersion: v1
 kind: Service
