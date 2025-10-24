@@ -113,14 +113,38 @@ stages:
     steps:
     - checkout: self
 
-    # This task rebuilds the JAR. A more efficient approach would be to
-    # download the artifact from the 'BuildAndUpload' stage.
-    # However, this syntax is still valid.
+    # This task rebuilds the JAR.
     - task: Maven@4
       displayName: "Rebuild Backend JAR (if not exists)"
       inputs:
         mavenPomFile: 'backend/pom.xml'
         goals: 'clean package -DskipTests=true'
+
+    # ------------------- NEW TASK ADDED HERE -------------------
+    # This task renames the JAR created by Maven to the *exact*
+    # name the Dockerfile is expecting.
+    - task: Bash@3
+      displayName: 'Rename JAR to match Dockerfile'
+      inputs:
+        targetType: 'inline'
+        script: |
+          # Navigate to the target directory where the JAR was built
+          cd backend/target
+          
+          # Find the first .jar file (e.g., backend-0.0.1-SNAPSHOT.jar)
+          # Use -maxdepth 1 to avoid finding files in subdirectories
+          JAR_FILE=$(find . -maxdepth 1 -name "*.jar" -print -quit)
+          
+          if [ -z "$JAR_FILE" ]; then
+            echo "##vso[task.logissue type=error]No .jar file found in backend/target."
+            exit 1
+          fi
+          
+          echo "Found JAR: $JAR_FILE. Renaming to backend-1.0-RELEASE.jar"
+          
+          # Rename it to the hardcoded name from the Dockerfile
+          mv "$JAR_FILE" ./backend-1.0-RELEASE.jar
+    # ------------------- END OF NEW TASK -------------------
 
     - task: Docker@2
       displayName: "Build and Push Docker Image to ACR"
@@ -129,7 +153,7 @@ stages:
         repository: '$(IMAGE_NAME)'
         command: 'buildAndPush'
         Dockerfile: 'backend/Dockerfile'
-        buildContext: 'backend'
+        buildContext: 'backend' # This context includes the 'target' dir
         tags: |
           latest
           $(Build.BuildId)
