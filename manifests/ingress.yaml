@@ -6,6 +6,12 @@ metadata:
   annotations:
     kubernetes.io/ingress.class: nginx
     nginx.ingress.kubernetes.io/rewrite-target: /
+    
+    # <<<--- CRITICAL CSRF FIX ANNOTATION --->>>
+    # Disabling request buffering often solves 403 CSRF/Session issues 
+    # where the proxy interferes with the cookie management needed by Spring Security.
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    
 spec:
   rules:
     # Rule 1: Host-based routing (preferred)
