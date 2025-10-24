@@ -58,20 +58,20 @@ steps:
 # -----------------------------
 # Step 4: Delete Old Namespace if Exists (optional)
 # -----------------------------
-#- task: AzureCLI@2
-#  displayName: 'Delete Old Namespace if Exists'
-#  inputs:
-#    azureSubscription: 'yamunaARM'
-#    scriptType: 'bash'
-#    scriptLocation: 'inlineScript'
-#    inlineScript: |
-#      set -euo pipefail
-#      if kubectl get namespace "$(NAMESPACE)" >/dev/null 2>&1; then
-#        echo "Namespace '$(NAMESPACE)' exists — deleting..."
-#        kubectl delete namespace "$(NAMESPACE)"
-#      else
-#        echo "Namespace '$(NAMESPACE)' not found — skipping delete."
-#      fi
+- task: AzureCLI@2
+  displayName: 'Delete Old Namespace if Exists'
+  inputs:
+    azureSubscription: 'yamunaARM'
+    scriptType: 'bash'
+    scriptLocation: 'inlineScript'
+    inlineScript: |
+      set -euo pipefail
+      if kubectl get namespace "$(NAMESPACE)" >/dev/null 2>&1; then
+        echo "Namespace '$(NAMESPACE)' exists — deleting..."
+        kubectl delete namespace "$(NAMESPACE)"
+      else
+        echo "Namespace '$(NAMESPACE)' not found — skipping delete."
+      fi
 
 # -----------------------------
 # Step 5: Create Namespace and ACR Secret (idempotent + defensive)
