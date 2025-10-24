@@ -12,8 +12,8 @@ variables:
   AKS_NAME: 'yamunaaks-aks'
   RESOURCE_GROUP: 'rg-aks-demo' # resource group where the AKS cluster lives
   BACKEND_MANIFEST: 'manifests/deployment-backend.yaml'
-  FRONTEND_MANIFEST: 'manifests/deployment-frontend.yaml'
-  INGRESS_MANIFEST: 'manifests/ingress.yaml'
+  FRONTEND_MANIFEST: 'manifests/deployment-frontend.yaml' # Assuming this file now contains the SERVER_FORWARD_HEADERS_STRATEGY fix
+  INGRESS_MANIFEST: 'manifests/ingress.yaml'             # Assuming this file contains the NGINX annotations and corrected /login path
   NAMESPACE: 'springboot'
 
 steps:
@@ -132,7 +132,7 @@ steps:
       kubectl get pods -n "$(NAMESPACE)" || true
 
 # -----------------------------
-# Step 6: Deploy Backend (kubectl apply)
+# Step 6: Deploy Backend (kubectl apply) - WITH WAIT
 # -----------------------------
 - task: AzureCLI@2
   displayName: 'Deploy Backend (kubectl apply)'
@@ -144,9 +144,13 @@ steps:
       set -euo pipefail
       echo "Applying backend manifest: $(BACKEND_MANIFEST)"
       kubectl apply -f "$(Build.SourcesDirectory)/$(BACKEND_MANIFEST)" -n "$(NAMESPACE)"
-
+      
+      # Wait for the deployment to complete to ensure zero-downtime
+      echo "Waiting for backend-deployment rollout to complete..."
+      kubectl rollout status deployment/backend-deployment -n "$(NAMESPACE)" 
+      
 # -----------------------------
-# Step 7: Deploy Frontend (kubectl apply)
+# Step 7: Deploy Frontend (kubectl apply) - WITH WAIT
 # -----------------------------
 - task: AzureCLI@2
   displayName: 'Deploy Frontend (kubectl apply)'
@@ -159,6 +163,10 @@ steps:
       echo "Applying frontend manifest: $(FRONTEND_MANIFEST)"
       kubectl apply -f "$(Build.SourcesDirectory)/$(FRONTEND_MANIFEST)" -n "$(NAMESPACE)"
 
+      # Wait for the deployment to complete to ensure zero-downtime
+      echo "Waiting for frontend-deployment rollout to complete..."
+      kubectl rollout status deployment/frontend-deployment -n "$(NAMESPACE)"
+      
 # -----------------------------
 # Step 8: Deploy Ingress (kubectl apply)
 # -----------------------------
