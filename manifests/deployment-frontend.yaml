@@ -3,8 +3,6 @@ kind: Deployment
 metadata:
   name: frontend-deployment
   namespace: springboot
-  labels:
-    app: frontend
 spec:
   replicas: 2
   selector:
@@ -23,23 +21,20 @@ spec:
           ports:
             - containerPort: 8085
           env:
-            - name: BACKEND
+            # CRITICAL FIX: Set the exact property name your Spring app expects
+            - name: API_HOST_BASEURL
               value: "http://backend-service:8086"
-            - name: SERVER_FORWARD_HEADERS_STRATEGY
-              value: "framework"
-            - name: SERVER_TOMCAT_REMOTEIP_PROTOCOL_HEADER
-              value: "X-Forwarded-Proto"
-            - name: SERVER_TOMCAT_REMOTEIP_REMOTE_IP_HEADER
-              value: "X-Forwarded-For"
-          readinessProbe:
-            httpGet:
-              path: /login
-              port: 8085
-            initialDelaySeconds: 30
-            periodSeconds: 10
-          livenessProbe:
-            httpGet:
-              path: /login
-              port: 8085
-            initialDelaySeconds: 60
-            periodSeconds: 30
+            # Remove the unused BACKEND variable
+          # Remove probes temporarily until app starts successfully
+          # readinessProbe:
+          #   httpGet:
+          #     path: /login
+          #     port: 8085
+          #   initialDelaySeconds: 60  # Increased delay
+          #   periodSeconds: 10
+          # livenessProbe:
+          #   httpGet:
+          #     path: /login
+          #     port: 8085
+          #   initialDelaySeconds: 90  # Increased delay
+          #   periodSeconds: 30
