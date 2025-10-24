@@ -180,3 +180,21 @@ steps:
       set -euo pipefail
       echo "Applying ingress manifest: $(INGRESS_MANIFEST)"
       kubectl apply -f "$(Build.SourcesDirectory)/$(INGRESS_MANIFEST)" -n "$(NAMESPACE)"
+
+- task: AzureCLI@2
+  displayName: 'Validate Deployment'
+  inputs:
+    azureSubscription: 'yamunaARM'
+    scriptType: 'bash'
+    scriptLocation: 'inlineScript'
+    inlineScript: |
+      echo "Checking deployment status..."
+      kubectl get pods -n "$(NAMESPACE)"
+      echo "Checking services..."
+      kubectl get svc -n "$(NAMESPACE)"
+      echo "Checking ingress..."
+      kubectl get ingress -n "$(NAMESPACE)"
+      
+      # Test backend connectivity
+      echo "Testing backend service..."
+      kubectl run test-curl --image=curlimages/curl -n "$(NAMESPACE)" --rm -i --restart=Never -- curl -s http://backend-service:8086/docs || echo "Backend test failed"
