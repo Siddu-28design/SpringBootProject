@@ -19,10 +19,11 @@ spec:
         - name: acr-secret
       containers:
         - name: frontend
-          image: yamunaacr.azurecr.io/frontend-app:latest 
+          image: yamunaacr.azurecr.io/frontend-app:v1
           ports:
             - containerPort: 8085
           env:
+            # Frontend connection to the backend service is correct
             - name: BACKEND
               value: "http://backend-service:8086"
 ---
