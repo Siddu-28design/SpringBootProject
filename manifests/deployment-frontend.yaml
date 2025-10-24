@@ -23,9 +23,11 @@ spec:
           ports:
             - containerPort: 8085
           env:
-            # Frontend connection to the backend service is correct
             - name: BACKEND
               value: "http://backend-service:8086"
+            # <<<--- CRITICAL FIX: Add Proxy Trust to the Frontend App (where security runs) --->>>
+            - name: SERVER_FORWARD_HEADERS_STRATEGY
+              value: NATIVE
 ---
 apiVersion: v1
 kind: Service
