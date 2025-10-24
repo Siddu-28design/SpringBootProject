@@ -22,6 +22,9 @@ spec:
           image: yamunaacr.azurecr.io/frontend-app:latest
           ports:
             - containerPort: 8085
+          env: # <--- CRITICAL ADDITION
+            - name: BACKEND
+              value: "http://backend-service:8086" # <--- Must use internal K8s service name
 ---
 apiVersion: v1
 kind: Service
@@ -34,4 +37,4 @@ spec:
   ports:
     - port: 8085
       targetPort: 8085
-  type: ClusterIP
+  type: ClusterIP
