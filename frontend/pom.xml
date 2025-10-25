@@ -68,28 +68,30 @@
         </plugins>
     </build>
 
+    <repositories>
         <repository>
-  <id>springboot</id>
-  <url>https://pkgs.dev.azure.com/Yamunawarriors/YW-Project-ReactJs-Springboot/_packaging/springboot/maven/v1</url>
-  <releases>
-    <enabled>true</enabled>
-  </releases>
-  <snapshots>
-    <enabled>true</enabled>
-  </snapshots>
-</repository>
+            <id>springboot</id>
+            <url>https://pkgs.dev.azure.com/Yamunawarriors/YW-Project-ReactJs-Springboot/_packaging/springboot/maven/v1</url>
+            <releases>
+                <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>true</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
 
-<distributionManagement>
-    <repository>
-  <id>springboot</id>
-  <url>https://pkgs.dev.azure.com/Yamunawarriors/YW-Project-ReactJs-Springboot/_packaging/springboot/maven/v1</url>
-  <releases>
-    <enabled>true</enabled>
-  </releases>
-  <snapshots>
-    <enabled>true</enabled>
-  </snapshots>
-</repository>
-</distributionManagement>
+    <distributionManagement>
+        <repository>
+            <id>springboot</id>
+            <url>https://pkgs.dev.azure.com/Yamunawarriors/YW-Project-ReactJs-Springboot/_packaging/springboot/maven/v1</url>
+            <releases>
+                <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>true</enabled>
+            </snapshots>
+        </repository>
+    </distributionManagement>
 
 </project>
