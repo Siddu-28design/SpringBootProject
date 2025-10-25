@@ -6,7 +6,7 @@ metadata:
   labels:
     app: backend
 spec:
-  replicas: 2
+  replicas: 2  #
   selector:
     matchLabels:
       app: backend
@@ -21,16 +21,19 @@ spec:
         - name: backend
           image: yamunaacr.azurecr.io/backend-app:latest
           ports:
-            - containerPort: 8086
-          readinessProbe:
-            httpGet:
-              path: /docs
-              port: 8086
-            initialDelaySeconds: 30
-            periodSeconds: 10
-          livenessProbe:
-            httpGet:
-              path: /docs
-              port: 8086
-            initialDelaySeconds: 60
-            periodSeconds: 30
+            - containerPort: 8086  #
+          # NOTE: The 'env' block has been removed as the proxy trust setting is
+          # only required on the frontend deployment where Spring Security is active.
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-service
+  namespace: springboot
+spec:
+  selector:
+    app: backend
+  ports:
+    - port: 8086  #
+      targetPort: 8086  #
+  type: ClusterIP
