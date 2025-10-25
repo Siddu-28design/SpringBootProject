@@ -130,7 +130,6 @@ stages:
     steps:
     - checkout: self
     
-    # This task rebuilds the JAR.
     - task: Maven@4
       displayName: "Rebuild Frontend JAR (if not exists)"
       inputs:
