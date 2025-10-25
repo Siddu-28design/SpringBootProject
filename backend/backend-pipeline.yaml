@@ -18,7 +18,7 @@ variables:
   AZURE_SERVICE_CONNECTION: 'yamunaARM'
   STORAGE_ACCOUNT_NAME: 'yamuna88351'
   CONTAINER_NAME: 'backend-artifact'
-  AZURE_FEED_NAME: 'springboot'        # <---- Your Azure Artifacts feed name
+  MAVEN_FEED_ID: 'springboot'        # <---- Your Azure Artifacts feed name
 
 stages:
 # -------------------------------------------------------
@@ -102,17 +102,21 @@ stages:
           az storage blob upload-batch --account-name $(STORAGE_ACCOUNT_NAME) --destination $(CONTAINER_NAME) --source "$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)" --overwrite --auth-mode login
 
     # ✅ Upload to Azure Artifacts (Universal Package)
-    - task: UniversalPackages@0
-      displayName: "Publish to Azure Artifacts Feed"
+    - task: MavenAuthenticate@0
+      displayName: "Authenticate to Azure Artifacts feed"
       inputs:
-        command: publish
-        publishDirectory: '$(Build.ArtifactStagingDirectory)/$(BUILD_ARTIFACT_NAME)'
-        feedsToUse: 'internal'
-        vstsFeedPublish: '$(AZURE_FEED_NAME)'
-        vstsFeedPackagePublish: 'backend-jar'
-        packagePublishDescription: 'Spring Boot backend JAR package'
-        versionOption: 'custom'
-        versionPublish: '1.0.$(Build.BuildId)'
+        artifactsFeeds: '$(MAVEN_FEED_ID)'
+
+    - task: Maven@4
+      displayName: "Build and Deploy Frontend Artifact to Azure Artifacts"
+      inputs:
+        mavenPomFile: 'backend/pom.xml'
+        goals: 'clean deploy -DskipTests=true'
+        publishJUnitResults: false
+        options: '-X'  # enables verbose logging (optional)
+        javaHomeOption: 'JDKVersion'
+        jdkVersionOption: '1.17'
+        mavenOptions: '-Xmx3072m'
 
 # -------------------------------------------------------
 # Stage 3: Docker Build & Push
