@@ -6,27 +6,18 @@ metadata:
   annotations:
     kubernetes.io/ingress.class: nginx
     nginx.ingress.kubernetes.io/proxy-buffering: "off"
-    #nginx.ingress.kubernetes.io/service-upstream: "true"
 spec:
   rules:
     - http:
         paths:
-          - path: /login
-            pathType: Exact
-            backend:
-              service:
-                name: frontend-service
-                port:
-                  number: 8085    #
-
+          # API and Docs paths routed to the Backend Service
           - path: /api
             pathType: Prefix
             backend:
               service:
                 name: backend-service
                 port:
-                  number: 8086   #
-
+                  number: 8086  #
           - path: /docs
             pathType: Prefix
             backend:
@@ -35,10 +26,12 @@ spec:
                 port:
                   number: 8086   #
 
+          # Default path (including /login, / and all other unmatched paths) routed to the Frontend Service
+          # Note: The original /login path is now redundant and removed, as / with Prefix handles it.
           - path: /
             pathType: Prefix
             backend:
               service:
                 name: frontend-service
-                port: 
-                  number: 8085   #
+                port:
+                  number: 8085  #
