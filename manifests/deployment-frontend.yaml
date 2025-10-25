@@ -3,6 +3,8 @@ kind: Deployment
 metadata:
   name: frontend-deployment
   namespace: springboot
+  labels:
+    app: frontend
 spec:
   replicas: 2
   selector:
@@ -19,22 +21,23 @@ spec:
         - name: frontend
           image: yamunaacr.azurecr.io/frontend-app:latest
           ports:
-            - containerPort: 8085
+            - containerPort: 8085  #
           env:
-            # CRITICAL FIX: Set the exact property name your Spring app expects
-            - name: API_HOST_BASEURL
+            - name: BACKEND
               value: "http://backend-service:8086"
-            # Remove the unused BACKEND variable
-          # Remove probes temporarily until app starts successfully
-          # readinessProbe:
-          #   httpGet:
-          #     path: /login
-          #     port: 8085
-          #   initialDelaySeconds: 60  # Increased delay
-          #   periodSeconds: 10
-          # livenessProbe:
-          #   httpGet:
-          #     path: /login
-          #     port: 8085
-          #   initialDelaySeconds: 90  # Increased delay
-          #   periodSeconds: 30
+            # <<<--- CRITICAL FIX: Add Proxy Trust to the Frontend App (where security runs) --->>>
+            - name: SERVER_FORWARD_HEADERS_STRATEGY
+              value: NATIVE
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-service
+  namespace: springboot
+spec:
+  selector:
+    app: frontend
+  ports:
+    - port: 8085    #
+      targetPort: 8085    #
+  type: ClusterIP
